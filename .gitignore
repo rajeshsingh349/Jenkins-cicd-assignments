@@ -1,0 +1,27 @@
+# Node.js dependencies
+node_modules/
+frontend/node_modules/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Temporary files
+*.tmp
+~WRL*.tmp
+
+# Logs
+*.log
+npm-debug.log*
+
+# Python cache
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Docker_Documentation.docx
