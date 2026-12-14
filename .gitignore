@@ -25,3 +25,5 @@ venv/
 .DS_Store
 Thumbs.db
 Docker_Documentation.docx
+# Word documentation files
+*.docx
