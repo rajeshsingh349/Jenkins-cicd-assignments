@@ -27,7 +27,7 @@ def submit_form():
 
     return jsonify({
         "success": True,
-        "message": "Form submitted successfully!",
+        "message": "Jenkins automation Form submitted successfully!",
         "data": {
             "name": name,
             "email": email,
