@@ -1,0 +1,105 @@
+
+pipeline {
+    agent any
+
+    environment {
+        APP_HOST = '172.31.47.45'
+        APP_DIR = '/home/ubuntu/aws-assignment/backend'
+        GIT_REPO = 'https://github.com/rajeshsingh349/Jenkins-cicd-assignments.git'
+    }
+
+    stages {
+
+        stage('Checkout Code') {
+            steps {
+                git branch: 'main', url: "${GIT_REPO}"
+            }
+        }
+
+        stage('Validate Flask Code') {
+            steps {
+                dir('backend') {
+                    sh '''
+                        python3 -m py_compile app.py
+                        test -f requirements.txt
+                        echo "Flask code validation successful"
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy to Application EC2') {
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'app-ec2-ssh',
+                        keyFileVariable: 'SSH_KEY',
+                        usernameVariable: 'SSH_USER'
+                    )
+                ]) {
+                    sh '''
+                        set -e
+
+                        mkdir -p ~/.ssh
+                        ssh-keyscan -H "$APP_HOST" >> ~/.ssh/known_hosts
+
+                        tar --exclude='.venv' \
+                            --exclude='__pycache__' \
+                            --exclude='.env' \
+                            -czf - -C backend . |
+                        ssh -i "$SSH_KEY" "$SSH_USER@$APP_HOST" \
+                            "mkdir -p '$APP_DIR' && tar -xzf - -C '$APP_DIR'"
+
+                        ssh -i "$SSH_KEY" "$SSH_USER@$APP_HOST" \
+                            "cd '$APP_DIR' && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt"
+
+                        echo "Flask deployment completed"
+                    '''
+                }
+            }
+        }
+
+        stage('Restart Flask') {
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'app-ec2-ssh',
+                        keyFileVariable: 'SSH_KEY',
+                        usernameVariable: 'SSH_USER'
+                    )
+                ]) {
+                    sh '''
+                        ssh -i "$SSH_KEY" "$SSH_USER@$APP_HOST" \
+                            "sudo -n /usr/local/sbin/restart-assignment-app flask-backend"
+                    '''
+                }
+            }
+        }
+
+        stage('Verify Deployment') {
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'app-ec2-ssh',
+                        keyFileVariable: 'SSH_KEY',
+                        usernameVariable: 'SSH_USER'
+                    )
+                ]) {
+                    sh '''
+                        ssh -i "$SSH_KEY" "$SSH_USER@$APP_HOST" \
+                            "curl -fsS http://127.0.0.1:5000/"
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Flask CI/CD pipeline completed successfully!'
+        }
+        failure {
+            echo 'Flask CI/CD pipeline failed. Check the console output.'
+        }
+    }
+}
